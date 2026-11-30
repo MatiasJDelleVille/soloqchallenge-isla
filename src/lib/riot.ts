@@ -263,6 +263,44 @@ export type ScoreboardParticipant = {
   statShardIconUrls: string[];
 };
 
+const STORED_PARTICIPANT_FIELDS = [
+  "puuid", "riotIdGameName", "riotIdTagline", "summonerName", "championId", "championName",
+  "summoner1Id", "summoner2Id", "individualPosition", "teamPosition", "kills", "deaths",
+  "assists", "totalMinionsKilled", "neutralMinionsKilled", "teamId", "win",
+  "item0", "item1", "item2", "item3", "item4", "item5", "item6",
+] as const;
+
+/**
+ * Riot's match payload is about 70 KB, nearly all of it fields the site never
+ * shows. Only what getRecentRankedMatches reads is stored, so add a field here
+ * before using it there.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function trimLolMatch(match: any) {
+  const { gameCreation, gameDuration, gameEndTimestamp, participants } = match.info;
+  return {
+    metadata: { matchId: match.metadata.matchId },
+    info: {
+      gameCreation,
+      gameDuration,
+      gameEndTimestamp,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      participants: participants.map((p: any) => ({
+        ...Object.fromEntries(STORED_PARTICIPANT_FIELDS.map((field) => [field, p[field]])),
+        perks: p.perks && {
+          statPerks: p.perks.statPerks,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          styles: p.perks.styles?.map((s: any) => ({
+            style: s.style,
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            selections: s.selections?.map((x: any) => ({ perk: x.perk })),
+          })),
+        },
+      })),
+    },
+  };
+}
+
 export async function getRecentRankedMatches(
   puuid: string,
   platform: string,
@@ -281,16 +319,20 @@ export async function getRecentRankedMatches(
   ]);
 
   const missingIds = matchIds.filter((id) => !(id in cachedMatches));
-  const freshlyFetched = await Promise.all(
+  const fetched = await Promise.allSettled(
     missingIds.map((id) =>
       riotFetch(`https://${region}.api.riotgames.com/lol/match/v5/matches/${id}`)
     )
   );
   const freshById: Record<string, unknown> = {};
-  missingIds.forEach((id, i) => {
-    freshById[id] = freshlyFetched[i];
+  fetched.forEach((result, i) => {
+    if (result.status === "fulfilled") freshById[missingIds[i]] = trimLolMatch(result.value);
   });
+  // Stored before reporting any failure, so a player added during a rate limit
+  // gets further on every attempt instead of starting over.
   await cacheMatches(freshById, "match", RAW_MATCH_BLOB_TTL_SECONDS);
+  const failure = fetched.find((result) => result.status === "rejected");
+  if (failure) throw failure.reason;
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const matches = matchIds.map((id) => (cachedMatches[id] ?? freshById[id]) as any);

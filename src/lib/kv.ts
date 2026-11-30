@@ -89,6 +89,14 @@ export async function claimRefresh(
   return result === "OK";
 }
 
+/**
+ * Moves the rotation forward by `step` and returns where this run starts, for
+ * rosters too big to check in a single run.
+ */
+export async function advanceRefreshCursor(game: "lol" | "tft", step: number): Promise<number> {
+  return (await redis.incrby(`refresh-cursor:${game}`, step)) - step;
+}
+
 export async function getPlayers(key: string): Promise<Player[]> {
   const list = await getList(key);
   return list.slice().sort((a, b) => a.created_at.localeCompare(b.created_at));

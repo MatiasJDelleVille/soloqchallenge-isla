@@ -34,7 +34,7 @@ export function tftStatsCacheKey(puuid: string, region: string, start = 0) {
 
 type LolProfile = {
   ranked: Awaited<ReturnType<typeof getRankedEntries>>;
-  summoner: Awaited<ReturnType<typeof getSummonerProfile>>;
+  summoner?: Awaited<ReturnType<typeof getSummonerProfile>>;
 };
 
 type TftProfile = {
@@ -48,17 +48,15 @@ type TftProfile = {
  * recompute. The profile is returned so a recompute doesn't ask Riot twice.
  */
 export async function checkLolPlayer(puuid: string, region: string) {
-  const [latestMatchId, ranked, summoner, ddragonVersion] = await Promise.all([
+  // No summoner request here: it only carries the profile icon, which can wait
+  // for the next recompute, and every call counts against Riot's limit.
+  const [latestMatchId, ranked, ddragonVersion] = await Promise.all([
     getLatestRankedMatchId(puuid, region),
     getRankedEntries(puuid, region),
-    getSummonerProfile(puuid, region),
     getLatestDdragonVersion(),
   ]);
-  const profile: LolProfile = { ranked, summoner };
-  return {
-    signature: JSON.stringify([latestMatchId, ranked, summoner.profileIconId, ddragonVersion]),
-    profile,
-  };
+  const profile: LolProfile = { ranked };
+  return { signature: JSON.stringify([latestMatchId, ranked, ddragonVersion]), profile };
 }
 
 export async function checkTftPlayer(puuid: string, region: string) {
@@ -84,7 +82,7 @@ export async function computeLolStats(puuid: string, region: string, known?: Lol
   const [ranked, matches, summoner, ddragonVersion] = await Promise.all([
     known ? known.ranked : getRankedEntries(puuid, region),
     getRecentRankedMatches(puuid, region, INITIAL_MATCH_COUNT, 0),
-    known ? known.summoner : getSummonerProfile(puuid, region),
+    known?.summoner ?? getSummonerProfile(puuid, region),
     getLatestDdragonVersion(),
   ]);
 
