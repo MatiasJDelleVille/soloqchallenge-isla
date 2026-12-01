@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const PROTECTED_PAGES = ["/admin", "/tft/admin", "/soloboom/admin"];
-const PROTECTED_API_WRITES = ["/api/players", "/api/tft/players", "/api/soloboom/players"];
+const PROTECTED_PAGES = ["/admin", "/tft/admin"];
+const PROTECTED_API_WRITES = ["/api/players", "/api/tft/players"];
 
 function needsAuth(req: NextRequest): boolean {
   const { pathname } = req.nextUrl;
@@ -36,12 +36,5 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    "/admin/:path*",
-    "/tft/admin/:path*",
-    "/soloboom/admin/:path*",
-    "/api/players",
-    "/api/tft/players",
-    "/api/soloboom/players",
-  ],
+  matcher: ["/admin/:path*", "/tft/admin/:path*", "/api/players", "/api/tft/players"],
 };

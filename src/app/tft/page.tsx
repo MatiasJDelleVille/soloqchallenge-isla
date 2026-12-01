@@ -5,7 +5,6 @@ import type { Player } from "@/lib/kv";
 import TftPlayerRow, { type TftStats } from "@/components/TftPlayerRow";
 import TftPlayerCardMobile from "@/components/TftPlayerCardMobile";
 import NextUpdateTimer from "@/components/NextUpdateTimer";
-import Tabs from "@/components/Tabs";
 import { computeLpGaps, eloScore } from "@/lib/rank";
 
 // Matches the server cron's cadence (.github/workflows/refresh.yml) so the
@@ -127,7 +126,7 @@ export default function TftHome() {
       setRefreshing(true);
       const res = await fetch("/api/refresh?game=tft", { method: "POST" });
       const { updated = [] } = (await res.json()) as { updated?: string[] };
-      for (const p of list.filter((player) => updated.includes(player.puuid))) {
+      for (const p of list.filter((player) => updated.includes(player.id))) {
         const d = await fetch(`/api/tft/stats?puuid=${p.puuid}&region=${p.region}`).then((r) =>
           r.json()
         );
@@ -284,8 +283,12 @@ export default function TftHome() {
   return (
     <main className="min-h-screen bg-gradient-to-b from-[#0a0e1a] to-[#111827] px-4 py-12">
       <div className="max-w-6xl mx-auto">
-        <Tabs active="/tft" />
-        <h1 className="text-3xl font-bold text-white mb-1">TFT · SoloQChallenge en la Isla</h1>
+        <div className="flex items-center justify-between mb-1">
+          <h1 className="text-3xl font-bold text-white">TFT · SoloQChallenge en la Isla</h1>
+          <a href="/" className="text-sm text-white/40 hover:text-white transition">
+            ← Ver SoloQ
+          </a>
+        </div>
         <p className="text-white/40 mb-2">Progreso del grupo en el SoloQ Challenge</p>
         <NextUpdateTimer intervalMs={POLL_MS} refreshing={refreshing} />
 
