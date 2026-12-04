@@ -55,7 +55,8 @@ export default function TftHome() {
   const [statsMap, setStatsMap] = useState<Record<string, TftStats>>({});
   const [errorMap, setErrorMap] = useState<Record<string, string | null>>({});
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  // True from the start: opening the page always checks for news.
+  const [refreshing, setRefreshing] = useState(true);
   // Separate from an empty roster: the players list request itself failed
   // (e.g. Redis is over its request quota). Showing "no players yet" in that
   // case would be misleading, so it's tracked and hidden separately.
@@ -80,8 +81,27 @@ export default function TftHome() {
   }, [sortKey, sortDir]);
 
   useEffect(() => {
+    const loadPlayer = (p: Player) =>
+      fetch(`/api/tft/stats?puuid=${p.puuid}&region=${p.region}`)
+        .then((res) => res.json())
+        .catch(() => ({ error: "No se pudo cargar" }))
+        .then((d) => {
+          if (!d.error) {
+            setStatsMap((prev) => ({ ...prev, [p.id]: d as TftStats }));
+            setErrorMap((prev) => ({ ...prev, [p.id]: null }));
+            return;
+          }
+          // Whatever was already on screen stays; the error only shows for a
+          // player there's nothing saved about.
+          setStatsMap((prev) => {
+            const shown = prev[p.id];
+            return shown ? { ...prev, [p.id]: { ...shown, pending: false } } : prev;
+          });
+          setErrorMap((prev) => ({ ...prev, [p.id]: d.error as string }));
+        });
+
     const loadAll = () =>
-      fetch("/api/tft/players")
+      fetch("/api/board?game=tft")
         .then((res) => res.json())
         .then(async (data) => {
           if (data.error) {
@@ -91,30 +111,26 @@ export default function TftHome() {
           setPlayersLoadError(false);
           const list: Player[] = data.players ?? [];
           setPlayers(list);
+          // The last saved numbers go on screen right away, then each player's
+          // full stats replace them as they arrive.
+          setStatsMap((prev) => {
+            const next = { ...prev };
+            for (const p of list) {
+              const saved = data.board?.[p.puuid];
+              if (saved && !next[p.id]) {
+                next[p.id] = { ...saved, matches: [], incomplete: false, hasMore: false, pending: true };
+              }
+            }
+            return next;
+          });
+          setLoading(false);
 
-          const results = await Promise.all(
+          // Staggered so players with nothing cached don't all hit Riot at once.
+          await Promise.all(
             list.map((p, i) =>
-              new Promise((resolve) => setTimeout(resolve, i * 600)).then(() =>
-                fetch(`/api/tft/stats?puuid=${p.puuid}&region=${p.region}`)
-                  .then((res) => res.json())
-                  .then((d) => ({
-                    id: p.id,
-                    stats: d.error ? null : (d as TftStats),
-                    error: (d.error as string | undefined) ?? null,
-                  }))
-                  .catch(() => ({ id: p.id, stats: null, error: "No se pudo cargar" }))
-              )
+              new Promise((resolve) => setTimeout(resolve, i * 600)).then(() => loadPlayer(p))
             )
           );
-
-          const nextStats: Record<string, TftStats> = {};
-          const nextErrors: Record<string, string | null> = {};
-          for (const r of results) {
-            nextStats[r.id] = r.stats;
-            nextErrors[r.id] = r.error;
-          }
-          setStatsMap(nextStats);
-          setErrorMap(nextErrors);
           return list;
         })
         .finally(() => setLoading(false));
@@ -383,7 +399,7 @@ export default function TftHome() {
                       player={p}
                       stats={statsMap[p.id] ?? null}
                       error={errorMap[p.id] ?? null}
-                      loading={loading}
+                      loading={loading || (!statsMap[p.id] && !errorMap[p.id])}
                       lpGap={lpGapById[p.id] ?? { toNext: null, toPrevious: null }}
                       expanded={expandedId === p.id}
                       onToggle={() =>
@@ -404,7 +420,7 @@ export default function TftHome() {
                   player={p}
                   stats={statsMap[p.id] ?? null}
                   error={errorMap[p.id] ?? null}
-                  loading={loading}
+                  loading={loading || (!statsMap[p.id] && !errorMap[p.id])}
                   lpGap={lpGapById[p.id] ?? { toNext: null, toPrevious: null }}
                   expanded={expandedId === p.id}
                   onToggle={() => setExpandedId((id) => (id === p.id ? null : p.id))}

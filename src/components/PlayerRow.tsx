@@ -18,6 +18,8 @@ export type Stats = {
   matches: MatchSummary[];
   profileIconId: number;
   ddragonVersion: string;
+  /** Only the saved headline is here; the history is still loading. */
+  pending?: boolean;
 } | null;
 
 function DpmBadge({ player }: { player: Player }) {
@@ -119,11 +121,15 @@ export default function PlayerRow({
       {expanded && stats?.matches && (
         <tr className="border-b border-white/10 bg-white/[0.02]">
           <td colSpan={6} className="px-4 py-4">
-            <MatchList
-              matches={stats.matches}
-              trackedPuuid={player.puuid}
-              onLoadMore={onLoadMoreMatches}
-            />
+            {stats.pending ? (
+              <p className="text-sm text-white/40">Cargando historial…</p>
+            ) : (
+              <MatchList
+                matches={stats.matches}
+                trackedPuuid={player.puuid}
+                onLoadMore={onLoadMoreMatches}
+              />
+            )}
           </td>
         </tr>
       )}

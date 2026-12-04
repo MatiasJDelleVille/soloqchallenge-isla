@@ -89,6 +89,28 @@ export async function claimRefresh(
   return result === "OK";
 }
 
+/**
+ * The headline numbers of every player, as last computed. It never expires and
+ * is a few KB in total, so a visitor gets the whole table in one read while the
+ * full stats (match history included) load afterwards.
+ */
+export async function getBoard(game: "lol" | "tft"): Promise<Record<string, unknown>> {
+  return (await redis.hgetall<Record<string, unknown>>(`board:${game}`)) ?? {};
+}
+
+export async function setBoardEntries(
+  game: "lol" | "tft",
+  entries: Record<string, unknown>
+): Promise<void> {
+  if (Object.keys(entries).length > 0) await redis.hset(`board:${game}`, entries);
+}
+
+export async function getManyCachedStats<T>(keys: string[]): Promise<Array<T | null>> {
+  if (keys.length === 0) return [];
+  const values = await redis.mget<unknown[]>(...keys);
+  return values.map((value) => (unpack(value) as T | null) ?? null);
+}
+
 export async function getPlayers(key: string): Promise<Player[]> {
   const list = await getList(key);
   return list.slice().sort((a, b) => a.created_at.localeCompare(b.created_at));

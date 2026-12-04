@@ -10,7 +10,7 @@ import {
   getTftRankedIndex,
   getTftSummonerProfile,
 } from "@/lib/riot";
-import { getLpPerMatch, setCachedStats, trackLpPerMatch } from "@/lib/kv";
+import { getLpPerMatch, setBoardEntries, setCachedStats, trackLpPerMatch } from "@/lib/kv";
 import { totalLp } from "@/lib/rank";
 import type { TftStats } from "@/lib/tft";
 
@@ -21,6 +21,17 @@ export const STATS_CACHE_TTL_SECONDS = 3 * 60 * 60;
 // While the match cache is still warming up the sample is partial, so it's
 // only kept briefly and the next refresh (cron or page load) fetches more.
 const TFT_PARTIAL_STATS_CACHE_TTL_SECONDS = 60;
+
+/** The part of a stats body the table shows without opening a player. */
+export function headline(body: {
+  ranked: unknown;
+  profileIconId: number;
+  ddragonVersion: string;
+  summary?: unknown;
+}) {
+  const { ranked, profileIconId, ddragonVersion, summary } = body;
+  return { ranked, profileIconId, ddragonVersion, ...(summary ? { summary } : {}) };
+}
 
 export function lolStatsCacheKey(puuid: string, region: string, start = 0) {
   return `stats-cache:${puuid}:${region}:${start}`;
@@ -106,7 +117,10 @@ export async function computeLolStats(puuid: string, region: string, known?: Lol
     profileIconId: summoner.profileIconId,
     ddragonVersion,
   };
-  await setCachedStats(lolStatsCacheKey(puuid, region), body, STATS_CACHE_TTL_SECONDS);
+  await Promise.all([
+    setCachedStats(lolStatsCacheKey(puuid, region), body, STATS_CACHE_TTL_SECONDS),
+    setBoardEntries("lol", { [puuid]: headline(body) }),
+  ]);
   return body;
 }
 
@@ -154,6 +168,10 @@ export async function computeTftStats(puuid: string, region: string, known?: Tft
     },
     matches: details.map((m) => ({ ...m, lpChange: lpDeltas[m.matchId] ?? null })),
   };
-  await setCachedStats(tftStatsCacheKey(puuid, region), body, ttl);
+  await Promise.all([
+    setCachedStats(tftStatsCacheKey(puuid, region), body, ttl),
+    // A half-indexed summary would replace good numbers with partial ones.
+    index.incomplete ? null : setBoardEntries("tft", { [puuid]: headline(body) }),
+  ]);
   return body;
 }

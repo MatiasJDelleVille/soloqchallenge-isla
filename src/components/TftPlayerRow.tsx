@@ -116,12 +116,16 @@ export default function TftPlayerRow({
         <tr className="border-b border-white/10">
           <td colSpan={8} className="p-3 bg-[#17181c]">
             <div className="overflow-x-auto">
-              <TftMatchList
-                matches={stats.matches}
-                trackedPuuid={player.puuid}
-                hasMore={stats.hasMore}
-                onLoadMore={onLoadMoreMatches}
-              />
+              {stats.pending ? (
+                <p className="text-sm text-white/40">Cargando historial…</p>
+              ) : (
+                <TftMatchList
+                  matches={stats.matches}
+                  trackedPuuid={player.puuid}
+                  hasMore={stats.hasMore}
+                  onLoadMore={onLoadMoreMatches}
+                />
+              )}
             </div>
           </td>
         </tr>

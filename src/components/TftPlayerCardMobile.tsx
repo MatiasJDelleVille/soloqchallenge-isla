@@ -101,12 +101,16 @@ export default function TftPlayerCardMobile({
 
       {expanded && stats && (
         <div className="border-t border-white/10 p-2 bg-[#17181c] overflow-x-auto">
-          <TftMatchList
-                matches={stats.matches}
-                trackedPuuid={player.puuid}
-                hasMore={stats.hasMore}
-                onLoadMore={onLoadMoreMatches}
-              />
+          {stats.pending ? (
+            <p className="text-sm text-white/40">Cargando historial…</p>
+          ) : (
+            <TftMatchList
+                  matches={stats.matches}
+                  trackedPuuid={player.puuid}
+                  hasMore={stats.hasMore}
+                  onLoadMore={onLoadMoreMatches}
+                />
+          )}
         </div>
       )}
     </div>

@@ -71,6 +71,8 @@ export type TftStats = {
   // Some recent matches aren't indexed yet, so the summary is still partial.
   incomplete: boolean;
   hasMore: boolean;
+  /** Only the saved headline is here; the history is still loading. */
+  pending?: boolean;
 } | null;
 
 const PLATFORM_TO_METATFT: Record<string, string> = {

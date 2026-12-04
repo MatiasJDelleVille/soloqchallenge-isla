@@ -94,11 +94,15 @@ export default function PlayerCardMobile({
 
       {expanded && stats?.matches && (
         <div className="border-t border-white/10 p-3">
-          <MatchList
-            matches={stats.matches}
-            trackedPuuid={player.puuid}
-            onLoadMore={onLoadMoreMatches}
-          />
+          {stats.pending ? (
+            <p className="text-sm text-white/40">Cargando historial…</p>
+          ) : (
+            <MatchList
+              matches={stats.matches}
+              trackedPuuid={player.puuid}
+              onLoadMore={onLoadMoreMatches}
+            />
+          )}
         </div>
       )}
     </div>

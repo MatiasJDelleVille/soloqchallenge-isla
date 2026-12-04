@@ -29,6 +29,15 @@ export default function NextUpdateTimer({
     return () => clearInterval(id);
   }, []);
 
+  if (refreshing) {
+    return (
+      <p role="status" className="flex items-center gap-2 text-white/40 text-sm mb-6">
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 animate-pulse" />
+        Mostrando lo último guardado · actualizando…
+      </p>
+    );
+  }
+
   if (now === null) return null;
 
   const nextBoundary = Math.ceil(now / intervalMs) * intervalMs;
@@ -38,9 +47,7 @@ export default function NextUpdateTimer({
 
   return (
     <p className="text-white/30 text-sm mb-6">
-      {refreshing
-        ? "Buscando partidas nuevas…"
-        : `Próxima actualización en ${minutes}:${seconds.toString().padStart(2, "0")}`}
+      Próxima actualización en {minutes}:{seconds.toString().padStart(2, "0")}
     </p>
   );
 }
