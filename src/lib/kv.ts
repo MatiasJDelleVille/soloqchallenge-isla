@@ -94,15 +94,18 @@ export async function claimRefresh(
  * is a few KB in total, so a visitor gets the whole table in one read while the
  * full stats (match history included) load afterwards.
  */
+// TFT's was renamed when its summaries had to be thrown away.
+const boardKey = (game: "lol" | "tft") => (game === "tft" ? "board:tft:v2" : "board:lol");
+
 export async function getBoard(game: "lol" | "tft"): Promise<Record<string, unknown>> {
-  return (await redis.hgetall<Record<string, unknown>>(`board:${game}`)) ?? {};
+  return (await redis.hgetall<Record<string, unknown>>(boardKey(game))) ?? {};
 }
 
 export async function setBoardEntries(
   game: "lol" | "tft",
   entries: Record<string, unknown>
 ): Promise<void> {
-  if (Object.keys(entries).length > 0) await redis.hset(`board:${game}`, entries);
+  if (Object.keys(entries).length > 0) await redis.hset(boardKey(game), entries);
 }
 
 export async function getManyCachedStats<T>(keys: string[]): Promise<Array<T | null>> {
